@@ -83,8 +83,8 @@ function SummaryScreenBody() {
   // marks it recorded - and the money and the kilometres say "not tracked yet"
   // (D60) instead of the reference mockup’s own numbers.
   const day = useMemo(
-    () => summaryForRun(run.day.stops, run.delivered, new Date()),
-    [run.day.stops, run.delivered],
+    () => summaryForRun(run.day.stops, run.day.delivered, new Date()),
+    [run.day.stops, run.day.delivered],
   );
 
   // The Copilot centre is on every main screen (D34): a tap toggles the

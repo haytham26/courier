@@ -31,6 +31,17 @@ describe("the end-of-day summary of the run the phone holds (A3)", () => {
     expect(summary.remaining).toBe(3);
   });
 
+  it('counts a failed delivery as failed, not delivered (QA 2026-12-01)', () => {
+    const summary = summaryForRun(
+      FIVE_STOPS,
+      [{ stopId: '2' }, { stopId: '3', outcome: 'failed' }],
+      new Date('2026-10-31T01:31:00Z'),
+    );
+    expect(summary.delivered).toBe(1);
+    expect(summary.failed).toBe(2);
+    expect(summary.remaining).toBe(2);
+  });
+
   it('answers "not tracked yet" for the money and the kilometres (D60)', () => {
     const summary = summaryForRun(FIVE_STOPS, [{ stopId: '2' }], new Date('2026-10-31T01:31:00Z'));
 

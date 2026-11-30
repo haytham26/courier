@@ -80,6 +80,7 @@ export interface SummarisedStop {
 /** One delivery the run made, as the run state records it. */
 export interface SummarisedMark {
   stopId: string;
+  outcome?: 'delivered' | 'failed';
 }
 
 /**
@@ -96,9 +97,10 @@ export function summaryForRun(
   now: Date,
   options: { bars?: readonly DayBar[]; carriers?: readonly CarrierLine[] } = {},
 ): RunSummary {
-  const marked = new Set(marks.map((mark) => mark.stopId));
+  const marked = new Set(marks.filter((mark) => mark.outcome !== 'failed').map((mark) => mark.stopId));
+  const failedMarks = new Set(marks.filter((mark) => mark.outcome === 'failed').map((mark) => mark.stopId));
   const delivered = stops.filter((stop) => marked.has(stop.id)).length;
-  const failed = stops.filter((stop) => stop.status === 'failed').length;
+  const failed = stops.filter((stop) => failedMarks.has(stop.id) || (stop.status === 'failed' && !marked.has(stop.id))).length;
   const skipped = stops.filter((stop) => stop.status === 'skipped').length;
   const done = delivered + failed + skipped;
   return {

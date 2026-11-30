@@ -101,6 +101,15 @@ describe('a failed delivery and its reason', () => {
     expect(events.events[0]?.reason).toBe('the gate code was changed');
   });
 
+  it('marks the stop as failed, not delivered, so the counters can tell them apart', async () => {
+    const { store, cache } = aStore();
+
+    await store.markFailed({ id: 'stop-1', sequence: 1 }, { reason: 'nobody_home' });
+
+    expect(cache.marks).toHaveLength(1);
+    expect(cache.marks[0].outcome).toBe('failed');
+  });
+
   it('refuses a failed mark with no reason at all', async () => {
     const { store, events } = aStore();
 

@@ -307,6 +307,11 @@ export default function TodayScreen() {
   const stops = day.stops;
   const remaining = useMemo(() => stops.filter((stop) => !day.isDelivered(stop.id)), [stops, day]);
   const delivered = useMemo(() => stops.filter((stop) => day.isDelivered(stop.id)), [stops, day]);
+  // A failed delivery leaves the stops to go but is not a delivery (QA A-count).
+  const deliveredCount = useMemo(() => {
+    const failed = new Set(day.delivered.filter((mark) => mark.outcome === 'failed').map((mark) => mark.stopId));
+    return delivered.filter((stop) => !failed.has(stop.id)).length;
+  }, [delivered, day.delivered]);
   const nextStop: Stop | null = day.nextStop;
   const progress = stops.length === 0 ? 0 : delivered.length / stops.length;
 
@@ -475,7 +480,7 @@ export default function TodayScreen() {
 
           <StatRow
             items={[
-              { label: 'Delivered', value: String(delivered.length), tone: 'success' as const },
+              { label: 'Delivered', value: String(deliveredCount), tone: 'success' as const },
               { label: 'To go', value: String(remaining.length) },
               { label: 'Finish', value: finishTime(remaining.length) },
             ]}
