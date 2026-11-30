@@ -302,7 +302,7 @@ export function DrivingScreen() {
   return (
     <SafeAreaView testID="driving-screen" style={styles.container}>
       {/* The map is the screen: the drive rides on it, heading up. */}
-      <MapView testID="driving-map" mapStyle={mapStyle} style={styles.map}>
+      <MapView testID="driving-map" mapStyle={mapStyle} style={styles.map} compass={false}>
         <Camera
           initialViewState={{ center: DRIVE_ORIGIN_LNGLAT, zoom: MAP_ZOOM }}
           minZoom={4}
@@ -389,7 +389,7 @@ export function DrivingScreen() {
             testID="driving-nav-handoff"
             style={[styles.navButton, { backgroundColor: t.colors.accent }]}
           >
-            <Text style={[styles.navLabel, { color: t.colors.accentText }]} maxFontSizeMultiplier={1.4}>
+            <Text style={[styles.navLabel, { color: t.colors.onAccent }]} maxFontSizeMultiplier={1.4}>
               Open in nav app
             </Text>
           </Pressable>

@@ -86,6 +86,8 @@ function SummaryScreenBody() {
     () => summaryForRun(run.day.stops, run.day.delivered, new Date()),
     [run.day.stops, run.day.delivered],
   );
+  const done = day.delivered + day.failed + day.skipped;
+  const total = done + day.remaining;
 
   // The Copilot centre is on every main screen (D34): a tap toggles the
   // microphone with the voice haptic, and the sphere reads the engine's state.
@@ -126,48 +128,51 @@ function SummaryScreenBody() {
           </Text>
         </View>
 
+        {/* The day's own numbers lead: what was done, of how many. */}
         <View style={[styles.earningsCard, { backgroundColor: t.colors.card }]}>
           <Text style={[styles.earningsLabel, { color: t.colors.secondaryLabel }]} maxFontSizeMultiplier={1.4}>
-            Earned today
+            Today&apos;s run
           </Text>
           <Text
-            testID="summary-earned"
-            style={[
-              styles.earned,
-              { color: t.colors.label, fontFamily: typography.family.numbers.iOS },
-            ]}
+            testID="summary-done"
+            style={[styles.earned, { color: t.colors.label, fontFamily: typography.family.numbers.iOS }]}
             maxFontSizeMultiplier={1.6}
           >
-            {trackedLabel(day.earnedCents, (cents) => `${(cents / 100).toFixed(2)}`)}
+            {`${done} of ${total}`}
           </Text>
-          {/* D60: earnings are not in the trial, so the screen says so rather
-              than show a number the phone never earned. */}
           <Text style={[styles.earningsLabel, { color: t.colors.secondaryLabel }]} maxFontSizeMultiplier={1.4}>
-            Earnings are not tracked in the trial
+            stops done
           </Text>
-
-          <View style={styles.week} accessibilityRole="image" accessibilityLabel="The earnings of the last seven days">
-            {day.bars.map((bar, index) => (
-              <View key={`${bar.letter}-${index}`} style={styles.barColumn}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: Math.max(4, Math.round(BAR_BAND * (bar.fraction / TALLEST))),
-                      backgroundColor: t.colors.accent,
-                      opacity: BAR_QUIET_OPACITY,
-                    },
-                  ]}
-                />
-                <Text
-                  style={[styles.barLetter, { color: t.colors.secondaryLabel }]}
-                  maxFontSizeMultiplier={1.4}
-                >
-                  {bar.letter}
-                </Text>
-              </View>
-            ))}
+          <View style={[styles.progressTrack, { backgroundColor: t.colors.separator }]}>
+            <View
+              style={[
+                styles.progressFill,
+                { backgroundColor: t.colors.accent, width: `${total === 0 ? 0 : Math.round((done / total) * 100)}%` },
+              ]}
+            />
           </View>
+
+          {day.bars.length > 0 && day.earnedCents !== null ? (
+            <View style={styles.week} accessibilityRole="image" accessibilityLabel="The earnings of the last seven days">
+              {day.bars.map((bar, index) => (
+                <View key={`${bar.letter}-${index}`} style={styles.barColumn}>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: Math.max(4, Math.round(BAR_BAND * (bar.fraction / TALLEST))),
+                        backgroundColor: t.colors.accent,
+                        opacity: BAR_QUIET_OPACITY,
+                      },
+                    ]}
+                  />
+                  <Text style={[styles.barLetter, { color: t.colors.secondaryLabel }]} maxFontSizeMultiplier={1.4}>
+                    {bar.letter}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           <View style={styles.statRow}>
             <View style={[styles.statCard, { backgroundColor: t.colors.card }]}>
@@ -196,28 +201,47 @@ function SummaryScreenBody() {
             </View>
             <View style={[styles.statCard, { backgroundColor: t.colors.card }]}>
               <Text
-                testID="summary-driven"
+                testID="summary-remaining"
                 style={[styles.statValue, { color: t.colors.label, fontFamily: typography.family.numbers.iOS }]}
                 maxFontSizeMultiplier={1.6}
               >
-                {trackedLabel(day.drivenKm, formatKm)}
+                {day.remaining}
               </Text>
               <Text style={[styles.statLabel, { color: t.colors.secondaryLabel }]} maxFontSizeMultiplier={1.4}>
-                Driven
+                Remaining
               </Text>
             </View>
           </View>
         </View>
 
+        {/* D60: money, distance and the carrier split are not in the trial, so
+            the screen says so in one quiet card rather than show a number the
+            phone never earned. */}
         <View style={[styles.carriersCard, { backgroundColor: t.colors.card }]} testID="summary-carriers">
+          <Text style={[styles.earningsLabel, styles.laterTitle, { color: t.colors.secondaryLabel }]} maxFontSizeMultiplier={1.4}>
+            Earnings are not tracked in the trial
+          </Text>
           {day.carriers.length === 0 ? (
-            <Text
-              testID="summary-carriers-none"
-              style={[styles.carrierName, { color: t.colors.secondaryLabel }]}
-              maxFontSizeMultiplier={1.4}
-            >
-              {NOT_TRACKED}
-            </Text>
+            [
+              ['Earned today', 'summary-earned', trackedLabel(day.earnedCents, (cents) => `${(cents / 100).toFixed(2)}`)],
+              ['Driven', 'summary-driven', trackedLabel(day.drivenKm, formatKm)],
+              ['Per carrier', 'summary-carriers-none', NOT_TRACKED],
+            ].map(([label, id, value], index) => (
+              <View
+                key={id}
+                style={[
+                  styles.carrierRow,
+                  index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.separator } : null,
+                ]}
+              >
+                <Text style={[styles.carrierName, { color: t.colors.label }]} maxFontSizeMultiplier={1.4}>
+                  {label}
+                </Text>
+                <Text testID={id} style={[styles.carrierName, { color: t.colors.secondaryLabel }]} maxFontSizeMultiplier={1.4}>
+                  {value}
+                </Text>
+              </View>
+            ))
           ) : (
           day.carriers.map((carrier, index) => (
             <View
@@ -340,6 +364,9 @@ const styles = StyleSheet.create({
     lineHeight: typography.secondary.lineHeight,
     fontWeight: typography.secondary.weight,
   },
+  progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 12, marginBottom: 8 },
+  progressFill: { height: 8, borderRadius: 4 },
+  laterTitle: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
   carriersCard: {
     borderRadius: radii.card,
   },

@@ -73,6 +73,9 @@ export const GlassSurface = ({ kind = 'control', runtime, style, children, testI
     [runtime?.liquidGlass],
   );
 
+  // Android draws no blur under the sheet, so the translucent fill let the
+  // map's labels show through the sheet's own text: the sheet is opaque there.
+  const opaque = reduceTransparency || (kind === 'sheet' && Platform.OS === 'android');
   const radius = kind === 'sheet' ? t.radii.sheet : t.radii.card;
   // The envelope keys are `sheet` and `controls`; the component-facing kind
   // maps onto them with direct property access, so the envelope pair is
@@ -87,12 +90,12 @@ export const GlassSurface = ({ kind = 'control', runtime, style, children, testI
     {
       borderRadius: radius,
       overflow: 'hidden',
-      backgroundColor: reduceTransparency ? t.colors.card : undefined,
+      backgroundColor: opaque ? t.colors.card : undefined,
     },
     style,
   ];
 
-  const fillLayer = reduceTransparency ? null : (
+  const fillLayer = opaque ? null : (
     <View
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: rgbaCard(t.colors.card, fillAlpha) }]}
@@ -101,7 +104,7 @@ export const GlassSurface = ({ kind = 'control', runtime, style, children, testI
 
   const content = <>{children}</>;
 
-  if (reduceTransparency) {
+  if (opaque) {
     return (
       <View testID={testID} style={container}>
         {content}
