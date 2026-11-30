@@ -31,6 +31,7 @@ import Animated, {
   withSpring,
   withTiming,
   withRepeat,
+  Easing,
 } from 'react-native-reanimated';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
@@ -99,6 +100,8 @@ export const CopilotSphere = ({
   // The morph: scale and light with the sphere spring; reduced stays linear.
   const scale = useSharedValue(1);
   const swirl = useSharedValue(0);
+  // The idle breath: a slow, quiet pulse so the sphere reads as alive.
+  const breath = useSharedValue(0);
 
   // BUG-061's root cause: an animation that outlives its surface. `withRepeat`
   // never stops by itself, and setting a value back to 0 does not stop it
@@ -111,8 +114,22 @@ export const CopilotSphere = ({
     return () => {
       cancelAnimation(scale);
       cancelAnimation(swirl);
+      cancelAnimation(breath);
     };
-  }, [scale, swirl]);
+  }, [scale, swirl, breath]);
+
+  useEffect(() => {
+    if (state === 'idle' && !reduced) {
+      breath.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true);
+      return () => {
+        cancelAnimation(breath);
+        breath.value = 0;
+      };
+    }
+    return () => {
+      cancelAnimation(breath);
+    };
+  }, [state, reduced, breath]);
 
   useEffect(() => {
     const firstMount = previousState.current === null;
@@ -149,9 +166,13 @@ export const CopilotSphere = ({
   }, [state, reduced, swirl, t]);
 
   const morphStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: scale.value * (1 + 0.035 * breath.value) }],
     // speaking breathes with Copilot's own voice envelope
     opacity: state === 'speaking' && !reduced ? 0.72 + 0.28 * Math.min(1, level) : 1,
+  }));
+  const haloStyle = useAnimatedStyle(() => ({
+    opacity: 0.12 + 0.2 * breath.value,
+    transform: [{ scale: 1 + 0.16 * breath.value }],
   }));
   const swirlStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${swirl.value}deg` }],
@@ -260,6 +281,10 @@ export const CopilotSphere = ({
       testID="copilot-sphere"
       style={[styles.button, { width: size, height: size }]}
     >
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.halo, { backgroundColor: core }, haloStyle]}
+      />
       <Animated.View style={[StyleSheet.absoluteFill, morphStyle]}>
         <Canvas style={{ width: size, height: size }}>
           {glassBody}
@@ -290,6 +315,7 @@ const styles = StyleSheet.create({
     top: '20%',
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
+  halo: { borderRadius: 9999 },
   arcSpin: {
     alignItems: 'center',
     justifyContent: 'center',

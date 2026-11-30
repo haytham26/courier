@@ -421,6 +421,21 @@ export function buildCourierStyle(options: CourierStyleOptions): StyleSpecificat
     position: [1.15, 210, 30],
   };
 
+  // A live OpenMapTiles source (EXPO_PUBLIC_MAP_SCHEMA=openmaptiles, e.g. the
+  // demo build's OpenFreeMap tiles) names its layers differently from the
+  // pack: the pack-only road, building and label layers draw nothing there,
+  // so they are swapped for the same look on the OpenMapTiles names.
+  const finalLayers =
+    process.env.EXPO_PUBLIC_MAP_SCHEMA === 'openmaptiles' && hasTiles && !satellite
+      ? withOpenMapTilesLayers(layers, {
+          map,
+          labelScale,
+          drawBuildings,
+          drawBuildings3d,
+          glyphs: Boolean(options.glyphsUrl),
+        })
+      : layers;
+
   return {
     version: 8,
     name: `courier-copilot-${options.themeName}`,
@@ -432,7 +447,7 @@ export function buildCourierStyle(options: CourierStyleOptions): StyleSpecificat
     ...(options.glyphsUrl ? { glyphs: options.glyphsUrl } : {}),
     ...(drawBuildings3d ? { light } : {}),
     sources,
-    layers,
+    layers: finalLayers,
   };
 }
 
@@ -454,4 +469,128 @@ export function getCourierStyle(
   > = {},
 ): StyleSpecification {
   return buildCourierStyle({ themeName, tileUrl, glyphsUrl, ...options });
+}
+
+/** The pack's own layer names, which an OpenMapTiles source does not have. */
+const PACK_ONLY_SOURCE_LAYERS = new Set(['roads', 'buildings', 'places', 'boundaries']);
+
+/**
+ * The roads, street names, buildings and place names drawn on an
+ * OpenMapTiles-schema source, in the theme's own colours.
+ */
+export function withOpenMapTilesLayers(
+  layers: LayerSpecification[],
+  o: {
+    map: { road: string; roadOutline: string; highway: string; building: string; text: string; textHalo: string };
+    labelScale: number;
+    drawBuildings: boolean;
+    drawBuildings3d: boolean;
+    glyphs: boolean;
+  },
+): LayerSpecification[] {
+  const kept = layers.filter(
+    (layer) => !('source-layer' in layer) || !PACK_ONLY_SOURCE_LAYERS.has(String(layer['source-layer'])),
+  );
+  const major = ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false] as unknown as FilterSpecification;
+  const drivable = [
+    'match',
+    ['get', 'class'],
+    ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'],
+    true,
+    false,
+  ] as unknown as FilterSpecification;
+  const width = (a: number, b: number, c: number, d: number) =>
+    ['interpolate', ['exponential', 1.5], ['zoom'], 10, a, 14, b, 17, c, 19, d] as unknown as number;
+  const road: LayerSpecification[] = [
+    {
+      id: 'omt-road-casing',
+      type: 'line',
+      source: BASEMAP_SOURCE_ID,
+      'source-layer': 'transportation',
+      filter: drivable,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': o.map.roadOutline, 'line-width': width(0.8, 3, 12, 28) },
+    },
+    {
+      id: 'omt-road',
+      type: 'line',
+      source: BASEMAP_SOURCE_ID,
+      'source-layer': 'transportation',
+      filter: drivable,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': o.map.road, 'line-width': width(0.5, 2, 9, 24) },
+    },
+    {
+      id: 'omt-road-major',
+      type: 'line',
+      source: BASEMAP_SOURCE_ID,
+      'source-layer': 'transportation',
+      filter: major,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': o.map.highway, 'line-width': width(1, 3, 11, 28) },
+    },
+  ];
+  const buildings: LayerSpecification[] = !o.drawBuildings
+    ? []
+    : o.drawBuildings3d
+      ? [
+          {
+            id: 'omt-building-3d',
+            type: 'fill-extrusion',
+            source: BASEMAP_SOURCE_ID,
+            'source-layer': 'building',
+            minzoom: 14,
+            paint: {
+              'fill-extrusion-color': o.map.building,
+              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
+              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+              'fill-extrusion-opacity': 0.85,
+              'fill-extrusion-vertical-gradient': true,
+            },
+          },
+        ]
+      : [
+          {
+            id: 'omt-building',
+            type: 'fill',
+            source: BASEMAP_SOURCE_ID,
+            'source-layer': 'building',
+            minzoom: 14,
+            paint: { 'fill-color': o.map.building },
+          },
+        ];
+  const labels: LayerSpecification[] = !o.glyphs
+    ? []
+    : [
+        {
+          id: 'omt-road-label',
+          type: 'symbol',
+          source: BASEMAP_SOURCE_ID,
+          'source-layer': 'transportation_name',
+          minzoom: 13,
+          layout: {
+            'symbol-placement': 'line',
+            'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+            'text-font': COURIER_FONT_STACK,
+            'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10 * o.labelScale, 17, 14 * o.labelScale],
+          },
+          paint: { 'text-color': o.map.text, 'text-halo-color': o.map.textHalo, 'text-halo-width': 1.5 },
+        },
+        {
+          id: 'omt-place-label',
+          type: 'symbol',
+          source: BASEMAP_SOURCE_ID,
+          'source-layer': 'place',
+          layout: {
+            'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+            'text-font': COURIER_FONT_STACK,
+            'text-size': ['match', ['get', 'class'], 'city', 16 * o.labelScale, 'town', 14 * o.labelScale, 12 * o.labelScale],
+          },
+          paint: { 'text-color': o.map.text, 'text-halo-color': o.map.textHalo, 'text-halo-width': 1.5 },
+        },
+      ];
+  // Roads go above the water and the parks, below the courier's own layers.
+  const firstCourier = kept.findIndex((layer) => layer.id.startsWith('courier-') || layer.id === 'satellite');
+  const at = firstCourier === -1 ? kept.length : firstCourier;
+  return [...kept.slice(0, at), ...road, ...buildings, ...labels, ...kept.slice(at)];
 }

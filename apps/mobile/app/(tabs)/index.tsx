@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   mapButtons: {
     position: 'absolute',
     right: spacing.space16,
-    top: spacing.space64,
+    top: spacing.space64 * 2 - spacing.space12, // below the top pills (they overlapped)
   },
   sheetScroll: {
     flex: 1,

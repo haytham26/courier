@@ -40,6 +40,7 @@ jobs:
           # offline pack is not built yet, so the demo map needs a live source).
           EXPO_PUBLIC_MAP_TILE_URL: https://tiles.openfreemap.org/planet
           EXPO_PUBLIC_MAP_GLYPHS_URL: https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf
+          EXPO_PUBLIC_MAP_SCHEMA: openmaptiles
           NODE_ENV: production
         run: |
           pnpm --filter mobile exec expo prebuild --platform android --no-install

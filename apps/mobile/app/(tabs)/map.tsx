@@ -643,6 +643,9 @@ export default function MapScreen() {
         </View>
       </View>
 
+      {/* At peek the sheet carried nothing but a blank panel over a third of
+          the map; it is drawn only when it has the mode picker to show. */}
+      {sheetHeight === 'peek' ? null : (
       <BottomSheet
         height={sheetHeight}
         onHeightChange={setSheetHeight}
@@ -651,16 +654,15 @@ export default function MapScreen() {
       >
         {/* A6: the pack's own state is on the MAP SCREEN now, so the sheet at peek
             carries nothing of it - one node, one testID, one place to read it. */}
-        {sheetHeight === 'peek' ? null : (
-          <ScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={styles.sheetScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {modePicker}
-          </ScrollView>
-        )}
+        <ScrollView
+          style={styles.sheetScroll}
+          contentContainerStyle={styles.sheetScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {modePicker}
+        </ScrollView>
       </BottomSheet>
+      )}
 
       <MapSettingsSheet
         isOpen={settingsOpen}
@@ -692,7 +694,7 @@ const styles = StyleSheet.create({
   mapButtons: {
     position: 'absolute',
     right: spacing.space16,
-    top: spacing.space64,
+    top: spacing.space64 * 2 - spacing.space12, // below the top pills (they overlapped)
   },
   // The pack state row on the map screen: above the attribution, below the map
   // buttons, so the courier reads it without the sheet.
@@ -700,13 +702,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.space12,
     right: spacing.space12,
-    bottom: spacing.space48 + spacing.space24,
+    // Above the attribution and the tab bar (it sat behind the tab bar).
+    bottom: SHEET_INSET + spacing.space40,
   },
   attribution: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
+    // Above the tab bar, where it can be read.
+    bottom: SHEET_INSET,
     paddingHorizontal: spacing.space8,
     paddingVertical: spacing.space4,
   },
