@@ -52,6 +52,8 @@ export interface DeliveredMark {
   at: number;
   /** The delivery event this mark wrote into the log (the outbox's row). */
   eventId: string;
+  /** What happened at the stop: a failed delivery is done but NOT delivered. */
+  outcome?: 'delivered' | 'failed';
 }
 
 /** What the phone keeps of the day when the API is not there. */

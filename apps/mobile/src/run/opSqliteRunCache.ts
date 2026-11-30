@@ -82,8 +82,11 @@ const MARK_TABLE: TableShape = {
     ['sequence', 'INTEGER', 'NOT NULL'],
     ['at', 'INTEGER', 'NOT NULL'],
     ['event_id', 'TEXT', 'NOT NULL'],
+    // A failed delivery is a mark too (it leaves the stops to go), but it is
+    // not a delivery: older tables get the column on migration.
+    ['outcome', 'TEXT', "NOT NULL DEFAULT 'delivered'"],
   ],
-  version: 1,
+  version: 2,
 };
 
 /** One cached connection per name, like the event log's (BUG-089). */
@@ -235,8 +238,8 @@ export class OpSqliteRunCache implements RunCache {
   async markDelivered(mark: DeliveredMark): Promise<void> {
     await this.ensureOpen();
     await this.handle.database.execute(
-      `INSERT OR REPLACE INTO ${MARK_TABLE.table} (stop_id, sequence, at, event_id) VALUES (?, ?, ?, ?)`,
-      [mark.stopId, mark.sequence, mark.at, mark.eventId],
+      `INSERT OR REPLACE INTO ${MARK_TABLE.table} (stop_id, sequence, at, event_id, outcome) VALUES (?, ?, ?, ?, ?)`,
+      [mark.stopId, mark.sequence, mark.at, mark.eventId, mark.outcome ?? 'delivered'],
     );
   }
 
@@ -248,7 +251,7 @@ export class OpSqliteRunCache implements RunCache {
   async markOf(stopId: string): Promise<DeliveredMark | null> {
     await this.ensureOpen();
     const result = await this.handle.database.execute(
-      `SELECT stop_id, sequence, at, event_id FROM ${MARK_TABLE.table} WHERE stop_id = ? LIMIT 1`,
+      `SELECT stop_id, sequence, at, event_id, outcome FROM ${MARK_TABLE.table} WHERE stop_id = ? LIMIT 1`,
       [stopId],
     );
     const row = result.rows[0];
@@ -258,7 +261,7 @@ export class OpSqliteRunCache implements RunCache {
   async deliveredMarks(): Promise<DeliveredMark[]> {
     await this.ensureOpen();
     const result = await this.handle.database.execute(
-      `SELECT stop_id, sequence, at, event_id FROM ${MARK_TABLE.table} ORDER BY at ASC, rowid ASC`,
+      `SELECT stop_id, sequence, at, event_id, outcome FROM ${MARK_TABLE.table} ORDER BY at ASC, rowid ASC`,
     );
     return result.rows.map(markOf);
   }
@@ -331,5 +334,6 @@ function markOf(row: Record<string, Scalar>): DeliveredMark {
     sequence: Number(row.sequence),
     at: Number(row.at),
     eventId: dbText(row, 'event_id'),
+    ...(row.outcome === 'failed' ? { outcome: 'failed' as const } : {}),
   };
 }

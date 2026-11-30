@@ -53,11 +53,6 @@ const RUN_NAME = 'Northwood AM';
 
 const BRIEF_FALLBACK = 'Five stops on the Northwood AM run. Dry until the afternoon.';
 
-const TODAY_NOTE_CHIPS = [
-  { icon: 'home' as const, tone: 'accent' as const, label: 'Side gate' },
-  { icon: 'cube' as const, tone: 'info2' as const, label: 'Shelf B3' },
-];
-
 /**
  * Queue 4c (the trial's #21, ADR-024): the chip the next stop's own type adds
  * when the run calls that stop a pickup. A delivery adds nothing - the run's
@@ -94,7 +89,8 @@ const styles = StyleSheet.create({
     // whatever height is left, so a short screen scrolls the list instead of
     // clipping the title off the top (run 42098860803's api-34/api-35 legs).
     maxHeight: '92%',
-    backgroundColor: 'rgba(28,28,30,0.98)',
+    // The colour is the theme's card (set inline): a fixed near-black under
+    // the theme's own label colours read dark on dark in the light theme.
     borderRadius: radii.button,
     padding: spacing.space20,
     gap: spacing.space12,
@@ -152,7 +148,7 @@ const styles = StyleSheet.create({
   mapButtons: {
     position: 'absolute',
     right: spacing.space16,
-    top: spacing.space64,
+    top: spacing.space64 * 2 - spacing.space12, // below the top pills (they overlapped)
   },
   sheetScroll: {
     flex: 1,
@@ -307,6 +303,11 @@ export default function TodayScreen() {
   const stops = day.stops;
   const remaining = useMemo(() => stops.filter((stop) => !day.isDelivered(stop.id)), [stops, day]);
   const delivered = useMemo(() => stops.filter((stop) => day.isDelivered(stop.id)), [stops, day]);
+  // A failed delivery leaves the stops to go but is not a delivery (QA A-count).
+  const deliveredCount = useMemo(() => {
+    const failed = new Set(day.delivered.filter((mark) => mark.outcome === 'failed').map((mark) => mark.stopId));
+    return delivered.filter((stop) => !failed.has(stop.id)).length;
+  }, [delivered, day.delivered]);
   const nextStop: Stop | null = day.nextStop;
   const progress = stops.length === 0 ? 0 : delivered.length / stops.length;
 
@@ -475,7 +476,7 @@ export default function TodayScreen() {
 
           <StatRow
             items={[
-              { label: 'Delivered', value: String(delivered.length), tone: 'success' as const },
+              { label: 'Delivered', value: String(deliveredCount), tone: 'success' as const },
               { label: 'To go', value: String(remaining.length) },
               { label: 'Finish', value: finishTime(remaining.length) },
             ]}
@@ -514,14 +515,11 @@ export default function TodayScreen() {
                   <View style={styles.chips}>
                     {/* Queue 4c: the next stop's own type rides its card - a
                         pickup the run gave the stop is chipped as itself. */}
-                    <NoteChips
-                      chips={
-                        nextStop !== null && nextStop.type === 'pickup'
-                          ? [...TODAY_NOTE_CHIPS, PICKUP_CHIP]
-                          : TODAY_NOTE_CHIPS
-                      }
-                      testID="today-notes"
-                    />
+                    {/* Only the stop's own facts are chipped: the fixed "Side gate" /
+                        "Shelf B3" mockup chips read as every stop's notes. */}
+                    {nextStop !== null && nextStop.type === 'pickup' ? (
+                      <NoteChips chips={[PICKUP_CHIP]} testID="today-notes" />
+                    ) : null}
                   </View>
                 </View>
                 <Pressable
@@ -639,7 +637,7 @@ export default function TodayScreen() {
           reachable on the smallest screen the emulator runs. */}
       {failing === null ? null : (
         <View style={styles.failScrim} testID="today-fail-scrim">
-          <View style={styles.failSheet} testID="today-fail-sheet">
+          <View style={[styles.failSheet, { backgroundColor: t.colors.card }]} testID="today-fail-sheet">
             <ScrollView
               testID="today-fail-scroll"
               contentContainerStyle={styles.failScrollContent}

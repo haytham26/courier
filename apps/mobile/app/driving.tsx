@@ -63,8 +63,12 @@ import { useMapBoot } from '@/maps/useMapBoot';
 import { disclosureForThisBuild } from '@/location/disclosureForThisBuild';
 import { useVoice } from '@/voice/useVoice';
 
-/** The map's home zoom: the run's stops all sit inside it. */
-const MAP_ZOOM = 12;
+/**
+ * The drive's zoom: street level, so the courier reads the streets and the
+ * names on the way to the stop (the whole-run zoom of 12 showed the city and
+ * no street at all).
+ */
+const MAP_ZOOM = 15.5;
 
 /** The grabber's size (the reference's 36 x 5 handle; the colour is the token). */
 const GRABBER_WIDTH = 36;
@@ -298,7 +302,7 @@ export function DrivingScreen() {
   return (
     <SafeAreaView testID="driving-screen" style={styles.container}>
       {/* The map is the screen: the drive rides on it, heading up. */}
-      <MapView testID="driving-map" mapStyle={mapStyle} style={styles.map}>
+      <MapView testID="driving-map" mapStyle={mapStyle} style={styles.map} compass={false}>
         <Camera
           initialViewState={{ center: DRIVE_ORIGIN_LNGLAT, zoom: MAP_ZOOM }}
           minZoom={4}
@@ -385,7 +389,7 @@ export function DrivingScreen() {
             testID="driving-nav-handoff"
             style={[styles.navButton, { backgroundColor: t.colors.accent }]}
           >
-            <Text style={[styles.navLabel, { color: t.colors.accentText }]} maxFontSizeMultiplier={1.4}>
+            <Text style={[styles.navLabel, { color: t.colors.onAccent }]} maxFontSizeMultiplier={1.4}>
               Open in nav app
             </Text>
           </Pressable>

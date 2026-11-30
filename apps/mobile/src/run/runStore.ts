@@ -281,7 +281,7 @@ export class RunStore implements MarkStore {
       occurredAt: new Date(at).toISOString(),
       ...(outcome.utterance === undefined ? {} : { utterance: outcome.utterance }),
     });
-    await this.cache.markDelivered({ stopId: stop.id, sequence: stop.sequence, at, eventId });
+    await this.cache.markDelivered({ stopId: stop.id, sequence: stop.sequence, at, eventId, outcome: 'failed' });
 
     // The delivery is in the log, so the outbox is asked to send it now - the
     // same reason a mark is: a failed delivery the phone holds and does not
